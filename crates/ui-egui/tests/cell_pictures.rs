@@ -1,6 +1,5 @@
 //! Original synthetic pictures exercise the UI without an external image fixture.
 
-use std::io::Cursor;
 use std::sync::{Arc, Mutex};
 
 use egui::{Rect, Shape, TextureId, vec2};
@@ -20,9 +19,7 @@ fn png() -> Vec<u8> {
             image::Rgba([62, 104, 204, 255])
         }
     });
-    let mut bytes = Cursor::new(Vec::new());
-    image.write_to(&mut bytes, image::ImageFormat::Png).unwrap();
-    bytes.into_inner()
+    gridcraft_engine::picture::encode_png_rgba8(120, 60, image.as_raw()).unwrap()
 }
 
 fn harness(services: Services) -> egui_kittest::Harness<'static, SheetApp> {

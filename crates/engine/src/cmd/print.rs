@@ -1012,13 +1012,11 @@ fn draw_cell_picture(pg: &mut Page, data: &[u8], rect: (f32, f32, f32, f32), k: 
     if iw == 0 || ih == 0 || iw > 8192 || ih > 8192 || u64::from(iw) * u64::from(ih) > 16_000_000 {
         return;
     }
-    let Ok(mut reader) = image::ImageReader::new(std::io::Cursor::new(data)).with_guessed_format() else { return };
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(8192);
     limits.max_image_height = Some(8192);
     limits.max_alloc = Some(64 * 1024 * 1024);
-    reader.limits(limits);
-    let Ok(image) = reader.decode() else { return };
+    let Ok(image) = crate::picture::decode(data, &limits) else { return };
     let image =
         image.thumbnail(((w / 72.0) * 150.0).ceil().clamp(1.0, 4000.0) as u32, ((h / 72.0) * 150.0).ceil().clamp(1.0, 4000.0) as u32).to_rgba8();
     let fit = (w / iw as f32).min(h / ih as f32);
@@ -1239,7 +1237,7 @@ fn decode_image(data: &[u8], max_w: u32, max_h: u32) -> Option<(Vec<u8>, u32, u3
     if w == 0 || h == 0 || w as u64 * h as u64 > 60_000_000 {
         return None;
     }
-    let img = image::load_from_memory(data).ok()?;
+    let img = crate::picture::load(data).ok()?;
     let img = if img.width() > max_w.max(1) || img.height() > max_h.max(1) { img.thumbnail(max_w.max(1), max_h.max(1)) } else { img };
     let rgba = img.to_rgba8();
     let (pw, ph) = (rgba.width(), rgba.height());
@@ -2011,9 +2009,7 @@ mod tests {
         s.execute("insert.chart", json!({"range": "A1:B3", "type": "pie"})).unwrap_or_default();
         s.execute("insert.chart", json!({"range": "A1:B3"})).unwrap_or_default();
         // A 2×2 PNG with transparency.
-        let mut png = Vec::new();
-        let img = image::RgbaImage::from_raw(2, 2, vec![255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 255, 0, 0, 0, 0]).unwrap();
-        image::DynamicImage::ImageRgba8(img).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        let png = crate::picture::encode_png_rgba8(2, 2, &[255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 255, 0, 0, 0, 0]).unwrap();
         let d = s.doc_mut().unwrap();
         let wb = std::sync::Arc::make_mut(&mut d.wb);
         let id = wb.next_object_id();

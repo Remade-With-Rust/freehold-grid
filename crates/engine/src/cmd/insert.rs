@@ -994,26 +994,18 @@ fn validate_cell_picture(data: &[u8]) -> Result<&'static str> {
     if data.len() > 16 * 1024 * 1024 {
         return Err(bad("insert.picture", "cell pictures must be at most 16 MiB"));
     }
-    let format = image::guess_format(data).map_err(|_| bad("insert.picture", "choose a valid PNG or JPEG picture"))?;
-    let mime = match format {
-        image::ImageFormat::Png => "image/png",
-        image::ImageFormat::Jpeg => "image/jpeg",
-        _ => return Err(bad("insert.picture", "cell pictures support PNG and JPEG")),
-    };
-    let (width, height) = image::ImageReader::with_format(std::io::Cursor::new(data), format)
-        .into_dimensions()
-        .map_err(|_| bad("insert.picture", "invalid image dimensions"))?;
+    image::guess_format(data).map_err(|_| bad("insert.picture", "choose a valid PNG or JPEG picture"))?;
+    let format = crate::picture::Format::sniff(data).ok_or_else(|| bad("insert.picture", "cell pictures support PNG and JPEG"))?;
+    let (width, height) = crate::picture::dimensions(data, format).map_err(|_| bad("insert.picture", "invalid image dimensions"))?;
     if width == 0 || height == 0 || width > 8192 || height > 8192 || u64::from(width) * u64::from(height) > 16_000_000 {
         return Err(bad("insert.picture", "cell pictures are limited to 8192 pixels per side and 16 million pixels"));
     }
-    let mut reader = image::ImageReader::with_format(std::io::Cursor::new(data), format);
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(8192);
     limits.max_image_height = Some(8192);
     limits.max_alloc = Some(64 * 1024 * 1024);
-    reader.limits(limits);
-    reader.decode().map_err(|_| bad("insert.picture", "picture cannot be decoded within the 64 MiB limit"))?;
-    Ok(mime)
+    crate::picture::decode(data, &limits).map_err(|_| bad("insert.picture", "picture cannot be decoded within the 64 MiB limit"))?;
+    Ok(format.mime())
 }
 
 fn insert_shape(s: &mut Session, p: &Json) -> Result<Json> {

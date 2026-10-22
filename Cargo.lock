@@ -1505,7 +1505,6 @@ dependencies = [
  "fmv-macos-events",
  "gridcraft-engine",
  "gridcraft-ui-egui",
- "image",
  "log",
  "muda",
  "objc2 0.6.5",
@@ -1578,6 +1577,8 @@ dependencies = [
  "gridcraft-xlsx",
  "image",
  "log",
+ "rusty_jpeg",
+ "rusty_png",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -1783,8 +1784,6 @@ dependencies = [
  "num-traits",
  "png",
  "tiff",
- "zune-core",
- "zune-jpeg",
 ]
 
 [[package]]
@@ -3104,6 +3103,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "rusty_jpeg"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f3794e723ee5f142ba039039aa701e42263851a0f3921116ec0d389adede2211"
+
+[[package]]
 name = "rusty_json_turbo"
 version = "0.3.2"
 source = "git+https://github.com/Remade-With-Rust/rusty_json_turbo?rev=fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34#fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34"
@@ -3120,6 +3125,20 @@ dependencies = [
 name = "rusty_json_turbo-accel"
 version = "0.3.2"
 source = "git+https://github.com/Remade-With-Rust/rusty_json_turbo?rev=fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34#fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34"
+
+[[package]]
+name = "rusty_png"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9a05ed49d4601aea04f4e5ecbd0d04eb0e73f7c31ada849e7bf9e7b37eb23c05"
+dependencies = [
+ "bitflags 1.3.2",
+ "crc32fast",
+ "fdeflate",
+ "flate2",
+ "miniz_oxide 0.8.9",
+ "simd-adler32",
+]
 
 [[package]]
 name = "same-file"

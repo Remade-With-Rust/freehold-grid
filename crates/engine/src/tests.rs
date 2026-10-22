@@ -2572,10 +2572,7 @@ fn malformed_xlsb_keeps_the_current_workbook() {
 
 /// A 2×2 PNG, so objects can be injected into a workbook in tests.
 fn tiny_png() -> Vec<u8> {
-    let img = image::RgbaImage::from_raw(2, 2, vec![255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 255, 0, 0, 0, 0]).unwrap();
-    let mut png = Vec::new();
-    image::DynamicImage::ImageRgba8(img).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
-    png
+    crate::picture::encode_png_rgba8(2, 2, &[255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 255, 0, 0, 0, 0]).unwrap()
 }
 
 fn add_image(s: &mut Session, cell: &str, mode: gridcraft_model::AnchorMode) -> u32 {
@@ -2707,9 +2704,7 @@ fn set_anchor_mode_rejects_unknown_kind() {
 
 fn original_cell_picture() -> Vec<u8> {
     let image = image::RgbaImage::from_fn(4, 2, |x, _| if x < 2 { image::Rgba([240, 60, 40, 255]) } else { image::Rgba([20, 100, 240, 128]) });
-    let mut png = Vec::new();
-    image::DynamicImage::ImageRgba8(image).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
-    png
+    crate::picture::encode_png_rgba8(4, 2, image.as_raw()).unwrap()
 }
 
 fn insert_cell_picture(s: &mut Session, at: &str, alt: &str) {
@@ -2748,9 +2743,7 @@ fn cell_picture_insert_validates_content_preserves_style_and_replaces_with_undo(
     s.execute("range.setValues", json!({"range": "B2", "values": [[7]]})).unwrap();
     assert!(cell_picture(&s, "B2").is_none());
     let mut jpeg = Vec::new();
-    image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(2, 1, image::Rgb([60, 80, 100])))
-        .write_to(&mut std::io::Cursor::new(&mut jpeg), image::ImageFormat::Jpeg)
-        .unwrap();
+    rusty_jpeg::encode::Encoder::new(&mut jpeg, 75).encode(&[60, 80, 100, 60, 80, 100], 2, 1, rusty_jpeg::encode::ColorType::Rgb).unwrap();
     s.execute("insert.picture", json!({"placement": "cell", "at": "D2", "base64": crate::io::base64_encode(&jpeg), "mime": "wrong/client-mime"}))
         .unwrap();
     assert_eq!(cell_picture(&s, "D2").unwrap().mime, "image/jpeg");

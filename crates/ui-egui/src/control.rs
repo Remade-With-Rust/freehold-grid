@@ -466,11 +466,13 @@ pub fn save_image(image: &egui::ColorImage, path: Option<&str>) -> Json {
     for p in &image.pixels {
         rgba.extend_from_slice(&p.to_array());
     }
-    let Some(img) = image::RgbaImage::from_raw(w as u32, h as u32, rgba) else { return json!({"ok": false, "error": "bad image"}) };
-    let mut png = Vec::new();
-    if let Err(e) = image::DynamicImage::ImageRgba8(img).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png) {
-        return json!({"ok": false, "error": e.to_string()});
+    if w.checked_mul(h).and_then(|n| n.checked_mul(4)) != Some(rgba.len()) {
+        return json!({"ok": false, "error": "bad image"});
     }
+    let png = match gridcraft_engine::picture::encode_png_rgba8(w as u32, h as u32, &rgba) {
+        Ok(png) => png,
+        Err(e) => return json!({"ok": false, "error": e}),
+    };
     match path {
         Some(p) => match std::fs::write(p, &png) {
             Ok(()) => json!({"ok": true, "result": {"path": p, "width": w, "height": h}}),

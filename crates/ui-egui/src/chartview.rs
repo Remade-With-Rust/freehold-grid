@@ -335,7 +335,7 @@ pub(crate) fn paint_objects(app: &SheetApp, p: &Painter, geo: &Geo, wb: &Workboo
         let key = (im.id, im.data.len());
         let mut cache = TEXTURES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if !cache.contains_key(&key)
-            && let Ok(img) = image::load_from_memory(&im.data)
+            && let Ok(img) = gridcraft_engine::picture::load(&im.data)
         {
             let rgba = img.to_rgba8();
             let size = [rgba.width() as usize, rgba.height() as usize];

@@ -1,11 +1,11 @@
 //! Cell pictures use the current cell geometry, independent of floating objects.
 
 use std::collections::HashMap;
-use std::io::Cursor;
 use std::sync::{Arc, Mutex, Weak};
 
 use egui::{Color32, Painter, Rect, TextureHandle, pos2, vec2};
 use gridcraft_engine::model::CellPicture;
+use gridcraft_engine::picture::Format;
 
 const MAX_ENCODED: usize = 16 * 1024 * 1024;
 const MAX_PIXELS: u64 = 16_000_000;
@@ -61,7 +61,7 @@ impl Cache {
                 self.bytes = self.bytes.saturating_sub(entry.bytes);
             }
         }
-        let decoded = source.and_then(|(format, _)| decode_format(picture, format));
+        let decoded = source.and_then(|_| decode_picture(picture));
         let bytes = decoded.as_ref().map_or(0, |image| image.pixels.len() * 4);
         let texture = decoded.map(|image| ctx.load_texture("cell picture", image, egui::TextureOptions::LINEAR));
         self.bytes += bytes;
@@ -70,15 +70,12 @@ impl Cache {
     }
 }
 
-fn dimensions(picture: &CellPicture) -> Option<(image::ImageFormat, (u32, u32))> {
+fn dimensions(picture: &CellPicture) -> Option<(Format, (u32, u32))> {
     if picture.data.len() > MAX_ENCODED {
         return None;
     }
-    let format = image::guess_format(&picture.data).ok()?;
-    if !matches!(format, image::ImageFormat::Png | image::ImageFormat::Jpeg) {
-        return None;
-    }
-    let dimensions = image::ImageReader::with_format(Cursor::new(&picture.data), format).into_dimensions().ok()?;
+    let format = Format::sniff(&picture.data)?;
+    let dimensions = gridcraft_engine::picture::dimensions(&picture.data, format).ok()?;
     if dimensions.0 == 0
         || dimensions.1 == 0
         || dimensions.0 > 8192
@@ -92,18 +89,16 @@ fn dimensions(picture: &CellPicture) -> Option<(image::ImageFormat, (u32, u32))>
 
 #[cfg(test)]
 fn decode(picture: &CellPicture) -> Option<egui::ColorImage> {
-    let (format, _) = dimensions(picture)?;
-    decode_format(picture, format)
+    dimensions(picture)?;
+    decode_picture(picture)
 }
 
-fn decode_format(picture: &CellPicture, format: image::ImageFormat) -> Option<egui::ColorImage> {
-    let mut reader = image::ImageReader::with_format(Cursor::new(&picture.data), format);
+fn decode_picture(picture: &CellPicture) -> Option<egui::ColorImage> {
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(8192);
     limits.max_image_height = Some(8192);
     limits.max_alloc = Some(64 * 1024 * 1024);
-    reader.limits(limits);
-    let rgba = reader.decode().ok()?.into_rgba8();
+    let rgba = gridcraft_engine::picture::decode(&picture.data, &limits).ok()?.into_rgba8();
     Some(egui::ColorImage::from_rgba_unmultiplied([rgba.width() as usize, rgba.height() as usize], rgba.as_raw()))
 }
 
@@ -138,11 +133,9 @@ pub(crate) fn paint(painter: &Painter, cell: Rect, picture: &Arc<CellPicture>) {
 mod tests {
     use super::*;
 
-    fn picture(color: [u8; 4]) -> Result<Arc<CellPicture>, image::ImageError> {
-        let image = image::RgbaImage::from_pixel(4, 2, image::Rgba(color));
-        let mut bytes = Cursor::new(Vec::new());
-        image.write_to(&mut bytes, image::ImageFormat::Png)?;
-        Ok(Arc::new(CellPicture { data: bytes.into_inner(), mime: "image/png".into(), alt: "Test picture".into() }))
+    fn picture(color: [u8; 4]) -> Result<Arc<CellPicture>, String> {
+        let data = gridcraft_engine::picture::encode_png_rgba8(4, 2, &color.repeat(8))?;
+        Ok(Arc::new(CellPicture { data, mime: "image/png".into(), alt: "Test picture".into() }))
     }
 
     #[test]

@@ -129,6 +129,7 @@ fn main() {
         );
     harness.run_steps(8);
     let img = harness.render().expect("render");
-    img.save(&out).expect("save png");
+    let png = gridcraft_engine::picture::encode_png_rgba8(img.width(), img.height(), img.as_raw()).expect("encode png");
+    std::fs::write(&out, png).expect("save png");
     eprintln!("wrote {out} ({}x{})", img.width(), img.height());
 }

@@ -6,6 +6,11 @@ use gridcraft_engine::{
 use gridcraft_ui_egui::{SheetApp, UiState, i18n::Language};
 use serde_json::json;
 
+/// Writes an offscreen render as PNG through GridCraft's own encoder.
+fn save_png(img: &image::RgbaImage, path: impl AsRef<std::path::Path>) {
+    std::fs::write(path, gridcraft_engine::picture::encode_png_rgba8(img.width(), img.height(), img.as_raw()).unwrap()).unwrap();
+}
+
 fn app() -> SheetApp {
     let mut session = Session::new();
     session.new_workbook();
@@ -97,7 +102,7 @@ fn localized_autocomplete_is_rendered_and_inserts_the_selected_name() {
     assert!(h.state().editor.as_ref().unwrap().autocomplete.iter().any(|n| n == "SUMA"));
     assert!(!h.state().editor.as_ref().unwrap().autocomplete.iter().any(|n| n == "SUM"));
     if let Ok(path) = std::env::var("GRIDCRAFT_LOCALE_SCREENSHOT") {
-        h.render().unwrap().save(path).unwrap();
+        save_png(&h.render().unwrap(), path);
     }
     let ed = h.state_mut().editor.as_mut().unwrap();
     ed.ac_index = ed.autocomplete.iter().position(|n| n == "SUMA").unwrap();
@@ -108,11 +113,11 @@ fn localized_autocomplete_is_rendered_and_inserts_the_selected_name() {
     h.run_steps(4);
     assert_eq!(h.state().editor.as_ref().unwrap().current_function(), Some(("SUMA".into(), 1)));
     if let Ok(path) = std::env::var("GRIDCRAFT_LOCALE_SCREENSHOT") {
-        h.render().unwrap().save(std::path::Path::new(&path).with_file_name("spanish-hints.png")).unwrap();
+        save_png(&h.render().unwrap(), std::path::Path::new(&path).with_file_name("spanish-hints.png"));
         h.state_mut().cancel_edit();
         h.state_mut().ui.ribbon_tab = "View".into();
         h.run_steps(4);
-        h.render().unwrap().save(std::path::Path::new(&path).with_file_name("spanish-setting.png")).unwrap();
+        save_png(&h.render().unwrap(), std::path::Path::new(&path).with_file_name("spanish-setting.png"));
     }
     h.state_mut().cancel_edit();
     h.state_mut().run("app.language.set", json!({"language":"en"})).unwrap();
@@ -167,7 +172,7 @@ fn canonical_engine_templates_enter_the_selected_formula_language() {
             app,
         );
         h.run_steps(5);
-        h.render().unwrap().save(std::path::Path::new(&path).with_file_name("spanish-ribbon-template.png")).unwrap();
+        save_png(&h.render().unwrap(), std::path::Path::new(&path).with_file_name("spanish-ribbon-template.png"));
     }
 }
 
