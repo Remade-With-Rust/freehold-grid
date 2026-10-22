@@ -1577,7 +1577,6 @@ dependencies = [
  "gridcraft-xlsx",
  "image",
  "log",
- "rusty_jpeg",
  "rusty_png",
  "serde",
  "serde_json",
@@ -1784,6 +1783,8 @@ dependencies = [
  "num-traits",
  "png",
  "tiff",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -3101,12 +3102,6 @@ checksum = "613568557b57208dff4fa2cdb1ada1bc98339d3cc3ab9533edd712c4946165b4"
 dependencies = [
  "rusty_alloc",
 ]
-
-[[package]]
-name = "rusty_jpeg"
-version = "0.4.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f3794e723ee5f142ba039039aa701e42263851a0f3921116ec0d389adede2211"
 
 [[package]]
 name = "rusty_json_turbo"

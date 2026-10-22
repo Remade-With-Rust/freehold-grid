@@ -41,13 +41,12 @@ sha2 = { version = "0.11", default-features = false }
 # Decrypting password-protected workbooks ([MS-OFFCRYPTO]): AES and SHA-1, pure Rust (wasm-safe).
 aes = { version = "0.9", default-features = false }
 sha1 = { version = "0.11", default-features = false }
-# Pixel container and thumbnails only: no codec. PNG and JPEG are read and written by
-# gridcraft-engine's `picture` module on the Remade With Rust codecs below.
-image = { version = "0.25", default-features = false }
+# Pixel container, thumbnails and JPEG (zune-jpeg; kept over rusty_jpeg, which measured 1.30-1.96x
+# slower: Remade-With-Rust/remade_ffmpeg_rs#48). PNG is read and written by gridcraft-engine's
+# `picture` module on rusty_png below.
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
 # PNG read and write (Remade With Rust): cell and floating pictures, screenshots, the app icon.
 rusty_png = "0.3.2"
-# JPEG read (Remade With Rust). Its licence carries the IJG terms; see NOTICE.
-rusty_jpeg = "0.4.3"
 
 # ui
 egui = "0.36"
