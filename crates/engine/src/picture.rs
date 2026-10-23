@@ -1,11 +1,10 @@
-//! Every picture GridCraft decodes or encodes. PNG is read and written with `rusty_png` (Remade
-//! With Rust); JPEG is read with `image`'s own decoder (zune-jpeg), exactly as before. Cell
-//! pictures, floating pictures (screen, print and PDF), control-channel screenshots and the app
-//! icon all come through here.
+//! Every picture GridCraft decodes or encodes, on Remade With Rust codecs: PNG with `rusty_png`,
+//! JPEG with `rusty_jpeg`. Cell pictures, floating pictures (screen, print and PDF), control-channel
+//! screenshots and the app icon all come through here.
 //!
-//! `image` stays as the pixel container (`DynamicImage`), for thumbnails and for JPEG; it is built
-//! without its PNG codec. PNG decoding returns the same `DynamicImage` variant `image` 0.25's own
-//! decoder returned (16-bit PNGs stay 16-bit), so everything downstream is unchanged.
+//! `image` stays only as the pixel container (`DynamicImage`) and for thumbnails; it is built
+//! without any codec. Decoding returns the same `DynamicImage` variant `image` 0.25's own PNG and
+//! JPEG decoders returned (16-bit PNGs stay 16-bit), so everything downstream is unchanged.
 
 use std::io::Cursor;
 
@@ -45,7 +44,12 @@ pub fn dimensions(data: &[u8], format: Format) -> Result<(u32, u32), String> {
             let info = dec.read_header_info().map_err(|e| e.to_string())?;
             Ok((info.width, info.height))
         }
-        Format::Jpeg => image::ImageReader::with_format(Cursor::new(data), image::ImageFormat::Jpeg).into_dimensions().map_err(|e| e.to_string()),
+        Format::Jpeg => {
+            let mut dec = rusty_jpeg::decode::Decoder::new(data);
+            dec.read_info().map_err(|e| e.to_string())?;
+            let info = dec.info().ok_or("JPEG header without a frame")?;
+            Ok((u32::from(info.width), u32::from(info.height)))
+        }
     }
 }
 
@@ -115,10 +119,64 @@ fn decode_png(data: &[u8], limits: &Limits) -> Result<DynamicImage, String> {
 }
 
 fn decode_jpeg(data: &[u8], limits: &Limits) -> Result<DynamicImage, String> {
-    // `image`'s JPEG decoder (zune-jpeg), kept over rusty_jpeg for speed (Remade-With-Rust/remade_ffmpeg_rs#48).
-    let mut reader = image::ImageReader::with_format(Cursor::new(data), image::ImageFormat::Jpeg);
-    reader.limits(limits.clone());
-    reader.decode().map_err(|e| e.to_string())
+    use rusty_jpeg::decode::{Decoder, Error, PixelFormat};
+    let run = |bytes: &[u8]| -> Result<(Vec<u8>, rusty_jpeg::decode::ImageInfo), Error> {
+        let mut dec = Decoder::new(bytes);
+        dec.read_info()?;
+        if let Some(info) = dec.info() {
+            let bytes_per_pixel = match info.pixel_format {
+                PixelFormat::L8 => 1,
+                PixelFormat::L16 => 2,
+                PixelFormat::RGB24 => 3,
+                PixelFormat::CMYK32 => 4,
+            };
+            let bytes = u64::from(info.width) * u64::from(info.height) * bytes_per_pixel;
+            check_limits(limits, u32::from(info.width), u32::from(info.height), bytes).map_err(Error::Format)?;
+        }
+        if let Some(max) = limits.max_alloc {
+            dec.set_max_decoding_buffer_size(usize::try_from(max).unwrap_or(usize::MAX));
+        }
+        let pixels = dec.decode()?;
+        let info = dec.info().ok_or_else(|| Error::Format("JPEG without a frame".into()))?;
+        Ok((pixels, info))
+    };
+    // A file cut short (often only its end-of-image marker is missing) still opens, as it did
+    // with `image`: retry with the marker appended.
+    let (pixels, info) = match run(data) {
+        Err(Error::UnexpectedEof) => {
+            let mut padded = Vec::with_capacity(data.len() + 2);
+            padded.extend_from_slice(data);
+            padded.extend_from_slice(&[0xFF, 0xD9]);
+            run(&padded)
+        }
+        other => other,
+    }
+    .map_err(|e| e.to_string())?;
+    let (width, height) = (u32::from(info.width), u32::from(info.height));
+    let bad = || "JPEG pixel buffer does not match its size".to_string();
+    let image = match info.pixel_format {
+        PixelFormat::L8 => DynamicImage::ImageLuma8(ImageBuffer::<Luma<u8>, _>::from_raw(width, height, pixels).ok_or_else(bad)?),
+        PixelFormat::L16 => {
+            let samples: Vec<u16> = pixels.as_chunks::<2>().0.iter().map(|&c| u16::from_ne_bytes(c)).collect();
+            DynamicImage::ImageLuma16(ImageBuffer::<Luma<u16>, _>::from_raw(width, height, samples).ok_or_else(bad)?)
+        }
+        PixelFormat::RGB24 => DynamicImage::ImageRgb8(ImageBuffer::<Rgb<u8>, _>::from_raw(width, height, pixels).ok_or_else(bad)?),
+        PixelFormat::CMYK32 => {
+            // rusty_jpeg returns ink amounts (0 = no ink); convert naively to RGB, without ICC.
+            let rgb = pixels
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .flat_map(|&[c, m, y, k]| {
+                    let k = 255 - u32::from(k);
+                    let f = |ink: u8| ((255 - u32::from(ink)) * k / 255) as u8;
+                    [f(c), f(m), f(y)]
+                })
+                .collect();
+            DynamicImage::ImageRgb8(ImageBuffer::<Rgb<u8>, _>::from_raw(width, height, rgb).ok_or_else(bad)?)
+        }
+    };
+    Ok(image)
 }
 
 /// Encodes straight 8-bit RGBA as PNG with the settings `image` 0.25 used by default (fast

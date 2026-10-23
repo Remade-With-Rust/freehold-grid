@@ -2743,9 +2743,7 @@ fn cell_picture_insert_validates_content_preserves_style_and_replaces_with_undo(
     s.execute("range.setValues", json!({"range": "B2", "values": [[7]]})).unwrap();
     assert!(cell_picture(&s, "B2").is_none());
     let mut jpeg = Vec::new();
-    image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(2, 1, image::Rgb([60, 80, 100])))
-        .write_to(&mut std::io::Cursor::new(&mut jpeg), image::ImageFormat::Jpeg)
-        .unwrap();
+    rusty_jpeg::encode::Encoder::new(&mut jpeg, 75).encode(&[60, 80, 100, 60, 80, 100], 2, 1, rusty_jpeg::encode::ColorType::Rgb).unwrap();
     s.execute("insert.picture", json!({"placement": "cell", "at": "D2", "base64": crate::io::base64_encode(&jpeg), "mime": "wrong/client-mime"}))
         .unwrap();
     assert_eq!(cell_picture(&s, "D2").unwrap().mime, "image/jpeg");
