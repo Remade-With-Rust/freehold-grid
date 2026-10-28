@@ -13,7 +13,7 @@ repository = "https://github.com/storytold/gridcraft"
 [workspace.dependencies]
 # Remade With Rust: pure-Rust allocator (a double free aborts instead of handing one block to
 # two owners). Each program declares it once, in apps/*/src/main.rs; libraries never do.
-rusty_alloc-api = "2.2"
+rusty_alloc-api = "2.2.7"
 # internal
 gridcraft-core = { path = "crates/core" }
 gridcraft-numfmt = { path = "crates/numfmt" }
@@ -47,7 +47,7 @@ image = { version = "0.25", default-features = false }
 # PNG read and write (Remade With Rust): cell and floating pictures, screenshots, the app icon.
 rusty_png = "0.3.2"
 # JPEG read (Remade With Rust). Its licence carries the IJG terms; see NOTICE.
-rusty_jpeg = "0.4.6"
+rusty_jpeg = "0.4.7"
 
 # ui
 egui = "0.36"
