@@ -183,15 +183,18 @@ fn decode_jpeg(data: &[u8], limits: &Limits) -> Result<DynamicImage, String> {
 /// deflate, adaptive filter).
 pub fn encode_png_rgba8(width: u32, height: u32, pixels: &[u8]) -> Result<Vec<u8>, String> {
     let mut out = Vec::new();
-    {
-        let mut enc = rusty_png::Encoder::new(&mut out, width, height);
-        enc.set_color(rusty_png::ColorType::Rgba);
-        enc.set_depth(rusty_png::BitDepth::Eight);
-        enc.set_compression(rusty_png::Compression::Fast);
-        enc.set_adaptive_filter(rusty_png::AdaptiveFilterType::Adaptive);
-        let mut writer = enc.write_header().map_err(|e| e.to_string())?;
-        writer.write_image_data(pixels).map_err(|e| e.to_string())?;
-        writer.finish().map_err(|e| e.to_string())?;
-    }
+    encode_png_rgba8_to(&mut out, width, height, pixels)?;
     Ok(out)
+}
+
+/// [`encode_png_rgba8`] streamed to `out`, so a large picture is not held in memory twice.
+pub fn encode_png_rgba8_to<W: std::io::Write>(out: W, width: u32, height: u32, pixels: &[u8]) -> Result<(), String> {
+    let mut enc = rusty_png::Encoder::new(out, width, height);
+    enc.set_color(rusty_png::ColorType::Rgba);
+    enc.set_depth(rusty_png::BitDepth::Eight);
+    enc.set_compression(rusty_png::Compression::Fast);
+    enc.set_adaptive_filter(rusty_png::AdaptiveFilterType::Adaptive);
+    let mut writer = enc.write_header().map_err(|e| e.to_string())?;
+    writer.write_image_data(pixels).map_err(|e| e.to_string())?;
+    writer.finish().map_err(|e| e.to_string())
 }
