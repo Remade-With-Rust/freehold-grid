@@ -14,17 +14,17 @@ fn main() {
     }
     let mut res = winresource::WindowsResource::new();
     res.set_icon("../../assets/app-icon/gridcraft.ico")
-        .set("ProductName", "GridCraft")
-        .set("FileDescription", "GridCraft spreadsheet")
-        .set("CompanyName", "Learning Machines LLC")
-        .set("LegalCopyright", "Copyright (c) the GridCraft authors. MIT OR Apache-2.0.")
-        .set("OriginalFilename", "gridcraft.exe")
-        .set("InternalName", "gridcraft");
+        .set("ProductName", "Freehold Grid")
+        .set("FileDescription", "Freehold Grid spreadsheet")
+        .set("CompanyName", "Freehold")
+        .set("LegalCopyright", "Copyright (c) 2026 ArtCraft Team and the GridCraft contributors, and the Freehold Grid contributors. MIT OR Apache-2.0.")
+        .set("OriginalFilename", "freehold-grid.exe")
+        .set("InternalName", "freehold-grid");
     if let Err(e) = res.compile() {
         if std::env::var_os("GRIDCRAFT_REQUIRE_WINRES").is_some() {
             eprintln!("embedding Windows resources failed: {e}");
             std::process::exit(1);
         }
-        println!("cargo:warning=gridcraft.exe built without icon/version resources: {e}");
+        println!("cargo:warning=freehold-grid.exe built without icon/version resources: {e}");
     }
 }

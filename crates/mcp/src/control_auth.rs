@@ -75,9 +75,9 @@ pub fn token_path(port: u16) -> Option<PathBuf> {
     let dir = if cfg!(windows) {
         PathBuf::from(std::env::var_os("USERPROFILE").filter(|v| !v.is_empty())?).join(".gridcraft")
     } else if let Some(run) = std::env::var_os("XDG_RUNTIME_DIR").filter(|v| !v.is_empty()) {
-        PathBuf::from(run).join("gridcraft")
+        PathBuf::from(run).join("freehold-grid")
     } else {
-        PathBuf::from(std::env::var_os("HOME").filter(|v| !v.is_empty())?).join(".cache").join("gridcraft")
+        PathBuf::from(std::env::var_os("HOME").filter(|v| !v.is_empty())?).join(".cache").join("freehold-grid")
     };
     Some(dir.join(format!("control-{port}.token")))
 }
