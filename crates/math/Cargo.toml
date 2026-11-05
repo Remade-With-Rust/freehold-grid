@@ -3,7 +3,7 @@ name = "gridcraft-math"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "GridCraft equations: LaTeX laid out as plain glyph, rule and path data, and OMML for xlsx"
+description = "Freehold Grid equations: LaTeX laid out as plain glyph, rule and path data, and OMML for xlsx"
 
 [lints]
 workspace = true

@@ -841,7 +841,7 @@ fn file_version_and_calc_features_survive_a_save() {
         let plain = u.text("xl/workbook.xml");
         let root = xml::parse(plain.as_bytes()).unwrap();
         assert_eq!(root.children.first().map(|e| e.name.as_str()), Some("fileVersion"), "{plain}");
-        assert!(plain.contains(r#"<fileVersion appName="gridcraft"/>"#) && !plain.contains("extLst"), "{plain}");
+        assert!(plain.contains(r#"<fileVersion appName="freehold-grid"/>"#) && !plain.contains("extLst"), "{plain}");
     }
 }
 
