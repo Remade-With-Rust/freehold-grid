@@ -15,6 +15,8 @@
 //!   `gridcraft:save`.
 //! - `gridcraft:open-url` (to the parent): `{ url }`, a link the user followed. A sandboxed frame
 //!   can't open a window itself.
+//! - `gridcraft:print` (to the parent): `{ name, bytes }`, the PDF to print. A sandboxed frame
+//!   can't show a PDF to print, so the app opens no print dialog of its own here.
 //!
 //! Only the parent window on the page's own origin is heard or answered. In host mode the page
 //! starts with an empty workbook instead of a sample, and the parent guards leaving the page.
@@ -48,6 +50,8 @@ pub struct Bridge {
     /// The parent asked for a save; the next frame does it.
     save_requested: Rc<Cell<bool>>,
     pace: Rc<RefCell<SnapshotPace>>,
+    /// The active workbook's name, for the print job.
+    print_name: Rc<RefCell<String>>,
 }
 
 impl Bridge {
@@ -59,7 +63,7 @@ impl Bridge {
             return None;
         }
         let origin = window.location().origin().ok()?;
-        Some(Self { window, parent, origin, saved: Rc::default(), reported: Rc::default(), save_requested: Rc::default(), pace: Rc::default() })
+        Some(Self { window, parent, origin, saved: Rc::default(), reported: Rc::default(), save_requested: Rc::default(), pace: Rc::default(), print_name: Rc::default() })
     }
 
     /// Send saved and exported files to the parent instead of downloading them, and hear files
@@ -68,8 +72,20 @@ impl Bridge {
         self.listen(inbox, ctx);
         let bridge = self.clone();
         services.download = Some(Box::new(move |name: &str, bytes: &[u8]| {
-            if let Err(e) = bridge.post_save(name, bytes) {
+            if let Err(e) = bridge.post_save(name, bytes, false) {
                 log::error!("couldn't hand {name} to the page: {e}");
+            }
+        }));
+        let bridge = self.clone();
+        services.save_as = Some(Box::new(move |name: &str, bytes: &[u8]| {
+            if let Err(e) = bridge.post_save(name, bytes, true) {
+                log::error!("couldn't hand {name} to the page: {e}");
+            }
+        }));
+        let bridge = self.clone();
+        services.print = Some(Box::new(move |bytes: &[u8]| {
+            if let Err(e) = bridge.post_print(bytes) {
+                log::error!("couldn't hand the print job to the page: {e}");
             }
         }));
         let bridge = self.clone();
@@ -116,6 +132,9 @@ impl Bridge {
 
     /// Each frame: a save the parent asked for, links, and a recovery copy when one is due.
     pub fn tick(&self, app: &mut SheetApp, ctx: &egui::Context) {
+        if let Some(doc) = app.session.active() {
+            *self.print_name.borrow_mut() = doc.display_title();
+        }
         if self.save_requested.take() {
             app.run_or_alert("file.save", serde_json::json!({}));
         }
@@ -179,10 +198,21 @@ impl Bridge {
         self.send(&[("type", "gridcraft:open-url".into()), ("url", url.into())]);
     }
 
-    fn post_save(&self, path: &str, bytes: &[u8]) -> Result<(), String> {
+    /// The PDF to print goes to the parent: a sandboxed frame can't show a PDF to print.
+    fn post_print(&self, bytes: &[u8]) -> Result<(), String> {
+        let name = std::path::Path::new(self.print_name.borrow().as_str()).with_extension("pdf").to_string_lossy().to_string();
+        let buffer = js_sys::Uint8Array::from(bytes).buffer();
+        let message = message(&[("type", "gridcraft:print".into()), ("name", name.as_str().into()), ("bytes", buffer.clone().into())])
+            .ok_or_else(|| "couldn't build the message".to_string())?;
+        self.parent
+            .post_message_with_transfer(&message, &self.origin, &js_sys::Array::of1(&buffer))
+            .map_err(|e| e.as_string().unwrap_or_else(|| format!("{e:?}")))
+    }
+
+    fn post_save(&self, path: &str, bytes: &[u8], save_as: bool) -> Result<(), String> {
         let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.to_string());
         let buffer = js_sys::Uint8Array::from(bytes).buffer();
-        let message = message(&[("type", "gridcraft:save".into()), ("name", name.as_str().into()), ("bytes", buffer.clone().into())])
+        let message = message(&[("type", "gridcraft:save".into()), ("name", name.as_str().into()), ("saveAs", save_as.into()), ("bytes", buffer.clone().into())])
             .ok_or_else(|| "couldn't build the message".to_string())?;
         self.parent
             .post_message_with_transfer(&message, &self.origin, &js_sys::Array::of1(&buffer))
