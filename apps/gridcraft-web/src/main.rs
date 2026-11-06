@@ -27,6 +27,8 @@ mod host;
 mod prefs;
 mod snapshot_pace;
 #[cfg(target_arch = "wasm32")]
+mod pack_fonts;
+#[cfg(target_arch = "wasm32")]
 mod web;
 
 #[cfg(target_arch = "wasm32")]

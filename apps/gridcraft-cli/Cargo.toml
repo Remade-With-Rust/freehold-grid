@@ -3,22 +3,22 @@ name = "gridcraft-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "GridCraft command line: inspect, convert, evaluate, script and serve MCP without a window"
+description = "Freehold Grid command line: inspect, convert, evaluate, script and serve MCP without a window"
 publish = false
 
 [lints]
 workspace = true
 
 [[bin]]
-name = "gridcraft-cli"
+name = "freehold-grid-cli"
 path = "src/main.rs"
 
 [dependencies]
-rusty_alloc-api = { workspace = true }
+rusty_alloc-api = { workspace = true, features = ["secure"] }
 gridcraft-engine = { workspace = true }
 gridcraft-mcp = { workspace = true }
 serde_json = { workspace = true }
 log = { workspace = true }
-# `check`: validating the packages GridCraft writes (content types, relationships).
+# `check`: validating the packages Freehold Grid writes (content types, relationships).
 zip = { workspace = true }
 quick-xml = { workspace = true }

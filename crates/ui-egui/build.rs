@@ -53,7 +53,7 @@ fn emit_craft_fonts() {
     let wasm = std::env::var("CARGO_CFG_TARGET_ARCH").is_ok_and(|a| a == "wasm32");
     let mut src = String::new();
     let _ = writeln!(src, "pub static CRAFT_FONTS_REQUIRED: bool = {required};");
-    src.push_str("pub static CRAFT_FONTS: &[CraftFont] = &[\n");
+    src.push_str("static EMBEDDED_CRAFT_FONTS: &[CraftFont] = &[\n");
     match std::env::var_os("CRAFT_FONTS_DIR").map(std::path::PathBuf::from) {
         Some(dir) => match craft_fonts(&dir, wasm, required) {
             Ok(entries) => src.push_str(&entries),

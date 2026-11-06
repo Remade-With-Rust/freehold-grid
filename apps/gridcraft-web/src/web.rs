@@ -59,6 +59,7 @@ pub fn start() {
                     if let Some(bridge) = &app_bridge {
                         bridge.connect(&mut services, inbox.clone(), cc.egui_ctx.clone());
                     }
+                    crate::pack_fonts::start(&cc.egui_ctx, query_param("fonts"), gridcraft_ui_egui::craft_fonts_policy::barred);
                     let mut app = SheetApp::new(session, services);
                     app.ui.system_theme = true;
                     // `?chrome=none|notitlebar|nofiletab`: a host that embeds the sheet in its own window and owns the files
@@ -106,7 +107,7 @@ pub fn start() {
         if let Some(el) = document.get_element_by_id(LOADING_ID) {
             match result {
                 Ok(()) => el.remove(),
-                Err(e) => el.set_inner_html(&format!("<p>GridCraft failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>")),
+                Err(e) => el.set_inner_html(&format!("<p>Freehold Grid failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>")),
             }
         }
     });
@@ -177,6 +178,10 @@ impl eframe::App for WebShell {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.app.ui(ui);
+        let (_, missing) = crate::pack_fonts::poll(ui.ctx());
+        if let (false, Some(bridge)) = (missing.is_empty(), &self.bridge) {
+            bridge.post_fonts_missing(&missing);
+        }
         if let Some(bridge) = &self.bridge {
             bridge.sync(&mut self.app);
             bridge.tick(&mut self.app, ui.ctx());
