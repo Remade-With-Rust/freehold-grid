@@ -6,7 +6,10 @@
 //!   `Uint8Array`. It opens like a workbook picked with File › Open or dropped on the window.
 //! - `gridcraft:save` (to the parent): `{ name, bytes }` (a transferred `ArrayBuffer`) for every
 //!   file GridCraft would otherwise download: Save and Save As (an .xlsx workbook) and Export
-//!   as PDF. The parent stores it and reports failures itself.
+//!   as PDF. The parent stores it and reports failures itself. `saveAs: true` is a new file, never
+//!   the one the parent sent. With `reason: "no-target"` it's a Save of a workbook opened with a
+//!   password or imported, not a person's Save As: every such Save says so until the file is
+//!   opened again. A snapshot carries no such marker.
 //! - `gridcraft:dirty` (to the parent): `{ dirty }` whenever unsaved changes appear or go away.
 //! - `gridcraft:failed` (to the parent): `{ error }` when the app couldn't start.
 //! - `gridcraft:snapshot` (to the parent): `{ name, bytes }`, a recovery copy of a workbook with
@@ -83,13 +86,19 @@ impl Bridge {
         self.listen(inbox, ctx);
         let bridge = self.clone();
         services.download = Some(Box::new(move |name: &str, bytes: &[u8]| {
-            if let Err(e) = bridge.post_save(name, bytes, false) {
+            if let Err(e) = bridge.post_save(name, bytes, false, None) {
                 log::error!("couldn't hand {name} to the page: {e}");
             }
         }));
         let bridge = self.clone();
         services.save_as = Some(Box::new(move |name: &str, bytes: &[u8]| {
-            if let Err(e) = bridge.post_save(name, bytes, true) {
+            if let Err(e) = bridge.post_save(name, bytes, true, None) {
+                log::error!("couldn't hand {name} to the page: {e}");
+            }
+        }));
+        let bridge = self.clone();
+        services.save_no_target = Some(Box::new(move |name: &str, bytes: &[u8]| {
+            if let Err(e) = bridge.post_save(name, bytes, true, Some("no-target")) {
                 log::error!("couldn't hand {name} to the page: {e}");
             }
         }));
@@ -238,14 +247,17 @@ impl Bridge {
         }
     }
 
-    fn post_save(&self, path: &str, bytes: &[u8], save_as: bool) -> Result<(), String> {
+    fn post_save(&self, path: &str, bytes: &[u8], save_as: bool, reason: Option<&str>) -> Result<(), String> {
         if self.open_failed.get() {
             return Err("the file didn't open, so nothing is saved".to_string());
         }
         let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.to_string());
         let buffer = js_sys::Uint8Array::from(bytes).buffer();
-        let message = message(&[("type", "gridcraft:save".into()), ("name", name.as_str().into()), ("saveAs", save_as.into()), ("bytes", buffer.clone().into())])
-            .ok_or_else(|| "couldn't build the message".to_string())?;
+        let mut fields: Vec<(&str, wasm_bindgen::JsValue)> = vec![("type", "gridcraft:save".into()), ("name", name.as_str().into()), ("saveAs", save_as.into()), ("bytes", buffer.clone().into())];
+        if let Some(reason) = reason {
+            fields.push(("reason", reason.into()));
+        }
+        let message = message(&fields).ok_or_else(|| "couldn't build the message".to_string())?;
         self.parent
             .post_message_with_transfer(&message, &self.origin, &js_sys::Array::of1(&buffer))
             .map_err(|e| e.as_string().unwrap_or_else(|| format!("{e:?}")))?;

@@ -40,6 +40,9 @@ pub struct Services {
     /// Web, in a host page: deliver what Save As made, so the host can tell it from a Save.
     /// Without it, Save As uses `download`.
     pub save_as: Option<Download>,
+    /// Where a Save goes for a workbook with no file of its own that it may replace: one opened
+    /// with a password, or imported. Without it, `save_as`.
+    pub save_no_target: Option<Download>,
     /// Web, in a host page: how opening a file from `inbox` went (name, error).
     pub on_open: Option<Box<dyn Fn(&str, Result<(), &str>)>>,
     /// Web: start an asynchronous file pick; the bytes arrive later in `inbox`.

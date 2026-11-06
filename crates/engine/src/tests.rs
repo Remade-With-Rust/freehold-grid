@@ -2512,7 +2512,9 @@ fn a_save_with_no_file_says_when_the_original_must_not_be_replaced() {
             crate::UiRequest::Dialog(dialog, params) if dialog == "saveAs" => Some(params),
             _ => None,
         });
-        assert_eq!(params.unwrap().get("save").is_none(), new_file, "{name}");
+        let params = params.unwrap();
+        assert_eq!(params.get("save").is_none(), new_file, "{name}");
+        assert_eq!(params.get("noTarget").is_some(), new_file, "{name}");
     }
 }
 

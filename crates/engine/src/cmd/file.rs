@@ -113,7 +113,7 @@ fn save(s: &mut Session, p: &Json) -> Result<Json> {
         None => {
             // A host page keeps the files and hears which saves are new ones.
             let new_file = s.active().is_some_and(|d| d.save_as_new);
-            s.ui_requests.push(crate::UiRequest::Dialog("saveAs".into(), if new_file { json!({}) } else { json!({"save": true}) }));
+            s.ui_requests.push(crate::UiRequest::Dialog("saveAs".into(), if new_file { json!({"noTarget": true}) } else { json!({"save": true}) }));
             return ok();
         }
     };
