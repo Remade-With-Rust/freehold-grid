@@ -435,6 +435,9 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
                 } else if d.name == "openPassword" {
                     let path = d.values.get("path").and_then(Json::as_str).map(str::to_string);
                     app.after_open(path.as_deref(), &r);
+                    if let (Some(report), Some(name)) = (&app.services.on_open, d.values.get("name").and_then(Json::as_str)) {
+                        report(name, Ok(()));
+                    }
                 }
             }
             // Data Analysis asks before replacing data in its output range.
@@ -450,6 +453,13 @@ pub fn show(app: &mut SheetApp, ctx: &egui::Context) {
         }
     } else if confirm {
         open = false;
+    }
+    if !open
+        && !confirm
+        && d.name == "openPassword"
+        && let (Some(report), Some(name)) = (&app.services.on_open, d.values.get("name").and_then(Json::as_str))
+    {
+        report(name, Err(crate::services::OPEN_CANCELLED));
     }
     if !open
         && !confirm

@@ -388,7 +388,7 @@ impl SheetApp {
                     }
                 } else if self.services.download.is_some()
                     && let Ok(r) = self.run("file.saveBytes", json!({"format": "xlsx"}))
-                    && let Some(dl) = self.services.save_as.as_ref().or(self.services.download.as_ref())
+                    && let Some(dl) = self.services.save_as.as_ref().filter(|_| params.get("save").is_none()).or(self.services.download.as_ref())
                     && let Some(b) = r.get("base64").and_then(Json::as_str).and_then(gridcraft_engine::io::base64_decode)
                 {
                     let name = r.get("name").and_then(Json::as_str).unwrap_or("Book.xlsx").to_string();

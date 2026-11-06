@@ -40,6 +40,8 @@ pub struct Services {
     /// Web, in a host page: deliver what Save As made, so the host can tell it from a Save.
     /// Without it, Save As uses `download`.
     pub save_as: Option<Download>,
+    /// Web, in a host page: how opening a file from `inbox` went (name, error).
+    pub on_open: Option<Box<dyn Fn(&str, Result<(), &str>)>>,
     /// Web: start an asynchronous file pick; the bytes arrive later in `inbox`.
     pub open_async: Option<Box<dyn Fn()>>,
     /// Files delivered asynchronously (name, bytes), opened on the next frame.
@@ -48,6 +50,12 @@ pub struct Services {
     /// no intermediate file) — opens the system print dialog on that PDF.
     pub print: Option<PrintPdf>,
 }
+
+/// What `on_open` reports while a file waits for its password: the prompt is showing.
+pub const OPEN_PASSWORD: &str = "password";
+
+/// What `on_open` reports for a password prompt that was cancelled.
+pub const OPEN_CANCELLED: &str = "cancelled";
 
 /// Shared queue of files read asynchronously (browser file picker, drag and drop).
 pub type Inbox = std::sync::Arc<std::sync::Mutex<Vec<(String, Vec<u8>)>>>;

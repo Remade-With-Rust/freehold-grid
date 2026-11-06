@@ -90,14 +90,25 @@ impl SheetApp {
                 Ok(r) => {
                     self.backstage = None;
                     self.show_open_warnings(&r);
+                    self.report_open(&name, Ok(()));
                 }
                 Err(e) if e.contains(gridcraft_engine::io::PASSWORD_REQUIRED) => {
                     self.backstage = None;
                     self.open_dialog("openPassword", json!({"name": name, "base64": b64}));
+                    self.report_open(&name, Err(crate::services::OPEN_PASSWORD));
                 }
-                Err(e) => self.message = Some(("GridCraft".into(), clean_error(&e))),
+                Err(e) => {
+                    self.report_open(&name, Err(&clean_error(&e)));
+                    self.message = Some(("GridCraft".into(), clean_error(&e)));
+                }
             }
             self.after_engine();
+        }
+    }
+
+    fn report_open(&self, name: &str, result: Result<(), &str>) {
+        if let Some(report) = &self.services.on_open {
+            report(name, result);
         }
     }
 
