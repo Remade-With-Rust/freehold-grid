@@ -193,6 +193,9 @@ pub struct DocState {
     pub undo: Vec<HistoryEntry>,
     pub redo: Vec<HistoryEntry>,
     pub path: Option<String>,
+    /// Opened from a password-protected or imported file, which a save must never replace. A file
+    /// opened from bytes has no `path` either way, so this is what tells them apart.
+    pub save_as_new: bool,
     pub saved: Arc<Workbook>,
     pub revision: u64,
     /// Identifies this open workbook for the rest of the session: it never changes while the
@@ -320,6 +323,7 @@ impl DocState {
             undo: vec![],
             redo: vec![],
             path,
+            save_as_new: false,
             revision: 1,
             uid: NEXT_UID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             title,

@@ -2497,6 +2497,26 @@ fn ods_import_keeps_cached_values_and_reports_limits() {
 }
 
 #[test]
+fn a_save_with_no_file_says_when_the_original_must_not_be_replaced() {
+    let mut first = s();
+    first.execute("cell.set", json!({"cell": "A1", "input": "42"})).unwrap();
+    let plain = first.execute("file.saveBytes", json!({"format": "xlsx"})).unwrap()["base64"].as_str().unwrap().to_string();
+    let package = crate::io::base64_decode(&plain).unwrap();
+    let encrypted = gridcraft_xlsx::testing::encrypt_workbook(&package, "pw");
+    for (name, bytes, new_file) in [("plain.xlsx", package.clone(), false), ("locked.xlsx", encrypted, true), ("import.ods", ods_fixture(), true)] {
+        let mut s = s();
+        s.execute("file.open", json!({"name": name, "base64": crate::io::base64_encode(&bytes), "password": "pw"})).unwrap();
+        s.take_ui_requests();
+        s.execute("file.save", json!({})).unwrap();
+        let params = s.take_ui_requests().into_iter().find_map(|r| match r {
+            crate::UiRequest::Dialog(dialog, params) if dialog == "saveAs" => Some(params),
+            _ => None,
+        });
+        assert_eq!(params.unwrap().get("save").is_none(), new_file, "{name}");
+    }
+}
+
+#[test]
 #[cfg(not(target_arch = "wasm32"))]
 fn ods_import_never_reuses_source_as_save_target() {
     let nonce = unique_nonce();

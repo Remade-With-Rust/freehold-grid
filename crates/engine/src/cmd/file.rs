@@ -87,6 +87,7 @@ fn open(s: &mut Session, p: &Json) -> Result<Json> {
     }
     // Someone else may have made the file: its active content asks before it runs.
     let mut doc = DocState::new(wb, path, title, crate::Trust::FromFile);
+    doc.save_as_new = imported || encrypted;
     if crate::io::FileKind::from_path(&name).is_none() && gridcraft_xlsx::sniff(&bytes) == gridcraft_xlsx::Format::Xlsx {
         doc.content_kind = Some(crate::io::FileKind::Xlsx);
     }
@@ -110,7 +111,9 @@ fn save(s: &mut Session, p: &Json) -> Result<Json> {
     let path = match str_param(p, "path").map(str::to_string).or_else(|| s.active().and_then(|d| d.path.clone())) {
         Some(p) => p,
         None => {
-            s.ui_requests.push(crate::UiRequest::Dialog("saveAs".into(), json!({"save": true})));
+            // A host page keeps the files and hears which saves are new ones.
+            let new_file = s.active().is_some_and(|d| d.save_as_new);
+            s.ui_requests.push(crate::UiRequest::Dialog("saveAs".into(), if new_file { json!({}) } else { json!({"save": true}) }));
             return ok();
         }
     };
