@@ -9,6 +9,12 @@
 //!   as PDF. The parent stores it and reports failures itself.
 //! - `gridcraft:dirty` (to the parent): `{ dirty }` whenever unsaved changes appear or go away.
 //! - `gridcraft:failed` (to the parent): `{ error }` when the app couldn't start.
+//! - `gridcraft:snapshot` (to the parent): `{ name, bytes }`, a recovery copy of a workbook with
+//!   unsaved changes, while it stays dirty (`snapshot_pace`). It doesn't mark anything saved.
+//! - `gridcraft:request-save` (from the parent): save as File › Save does; the file arrives as
+//!   `gridcraft:save`.
+//! - `gridcraft:open-url` (to the parent): `{ url }`, a link the user followed. A sandboxed frame
+//!   can't open a window itself.
 //!
 //! Only the parent window on the page's own origin is heard or answered. In host mode the page
 //! starts with an empty workbook instead of a sample, and the parent guards leaving the page.
@@ -17,6 +23,8 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use gridcraft_ui_egui::{Inbox, Services, SheetApp};
+
+use crate::snapshot_pace::SnapshotPace;
 use wasm_bindgen::JsCast as _;
 use wasm_bindgen::JsValue;
 use wasm_bindgen::closure::Closure;
@@ -37,6 +45,9 @@ pub struct Bridge {
     saved: Rc<RefCell<Vec<String>>>,
     /// The unsaved-changes state last reported to the parent.
     reported: Rc<Cell<Option<bool>>>,
+    /// The parent asked for a save; the next frame does it.
+    save_requested: Rc<Cell<bool>>,
+    pace: Rc<RefCell<SnapshotPace>>,
 }
 
 impl Bridge {
@@ -48,7 +59,7 @@ impl Bridge {
             return None;
         }
         let origin = window.location().origin().ok()?;
-        Some(Self { window, parent, origin, saved: Rc::default(), reported: Rc::default() })
+        Some(Self { window, parent, origin, saved: Rc::default(), reported: Rc::default(), save_requested: Rc::default(), pace: Rc::default() })
     }
 
     /// Send saved and exported files to the parent instead of downloading them, and hear files
@@ -59,6 +70,12 @@ impl Bridge {
         services.download = Some(Box::new(move |name: &str, bytes: &[u8]| {
             if let Err(e) = bridge.post_save(name, bytes) {
                 log::error!("couldn't hand {name} to the page: {e}");
+            }
+        }));
+        let bridge = self.clone();
+        services.open_url = Some(Box::new(move |url: &str| {
+            if let gridcraft_engine::links::LinkKind::External(url) = gridcraft_engine::links::classify(url) {
+                bridge.post_url(&url);
             }
         }));
     }
@@ -97,6 +114,71 @@ impl Bridge {
         }
     }
 
+    /// Each frame: a save the parent asked for, links, and a recovery copy when one is due.
+    pub fn tick(&self, app: &mut SheetApp, ctx: &egui::Context) {
+        if self.save_requested.take() {
+            app.run_or_alert("file.save", serde_json::json!({}));
+        }
+        self.forward_urls(ctx);
+        let Some((edits, dirty)) = app
+            .session
+            .documents()
+            .iter()
+            .find(|d| d.is_dirty())
+            .map(|d| (d.revision, true))
+            .or_else(|| app.session.documents().first().map(|d| (d.revision, false)))
+        else {
+            return;
+        };
+        let now = js_sys::Date::now();
+        let due = self.pace.borrow_mut().due(now, edits, dirty);
+        if self.pace.borrow().waiting() {
+            ctx.request_repaint_after(std::time::Duration::from_secs(1));
+        }
+        if !due {
+            return;
+        }
+        let Some(doc) = app.session.documents().iter().find(|d| d.is_dirty()) else { return };
+        let name = doc.display_title();
+        // A format that can't be written (an .xls) is copied as .xlsx, which keeps everything.
+        let bytes = gridcraft_engine::io::save_bytes(&doc.wb, &name).or_else(|_| gridcraft_engine::io::save_bytes(&doc.wb, "recovery.xlsx"));
+        let finished = js_sys::Date::now();
+        self.pace.borrow_mut().taken(finished, finished - now);
+        match bytes {
+            Ok(bytes) => {
+                let buffer = js_sys::Uint8Array::from(bytes.as_slice()).buffer();
+                let sent = message(&[("type", "gridcraft:snapshot".into()), ("name", name.as_str().into()), ("bytes", buffer.clone().into())])
+                    .is_some_and(|m| self.parent.post_message_with_transfer(&m, &self.origin, &js_sys::Array::of1(&buffer)).is_ok());
+                if !sent {
+                    log::error!("couldn't hand a recovery copy of {name} to the page");
+                }
+            }
+            Err(e) => log::error!("no recovery copy of {name}: {e}"),
+        }
+    }
+
+    /// Links can't open a window from a sandboxed frame, so they go to the parent.
+    fn forward_urls(&self, ctx: &egui::Context) {
+        let urls: Vec<String> = ctx.output_mut(|o| {
+            let mut urls = Vec::new();
+            o.commands.retain(|c| match c {
+                egui::OutputCommand::OpenUrl(open) => {
+                    urls.push(open.url.clone());
+                    false
+                }
+                _ => true,
+            });
+            urls
+        });
+        for url in urls {
+            self.post_url(&url);
+        }
+    }
+
+    fn post_url(&self, url: &str) {
+        self.send(&[("type", "gridcraft:open-url".into()), ("url", url.into())]);
+    }
+
     fn post_save(&self, path: &str, bytes: &[u8]) -> Result<(), String> {
         let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.to_string());
         let buffer = js_sys::Uint8Array::from(bytes).buffer();
@@ -112,12 +194,19 @@ impl Bridge {
     fn listen(&self, inbox: Inbox, ctx: egui::Context) {
         let parent = self.parent.clone();
         let origin = self.origin.clone();
+        let save_requested = self.save_requested.clone();
         let on_message = Closure::<dyn FnMut(web_sys::MessageEvent)>::new(move |event: web_sys::MessageEvent| {
             if event.origin() != origin || !event.source().is_some_and(|s| js_sys::Object::is(&s, &parent)) {
                 return;
             }
             let data = event.data();
-            if string(&data, "type").as_deref() != Some("gridcraft:open") {
+            let kind = string(&data, "type");
+            if kind.as_deref() == Some("gridcraft:request-save") {
+                save_requested.set(true);
+                ctx.request_repaint();
+                return;
+            }
+            if kind.as_deref() != Some("gridcraft:open") {
                 return;
             }
             let name = string(&data, "name").filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "Book.xlsx".to_string());

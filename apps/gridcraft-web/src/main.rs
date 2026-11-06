@@ -25,6 +25,7 @@ static ALLOC: rusty_alloc_api::RustyAlloc = rusty_alloc_api::RustyAlloc;
 mod host;
 #[cfg(any(target_arch = "wasm32", test))]
 mod prefs;
+mod snapshot_pace;
 #[cfg(target_arch = "wasm32")]
 mod web;
 

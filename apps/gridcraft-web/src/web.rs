@@ -179,6 +179,7 @@ impl eframe::App for WebShell {
         self.app.ui(ui);
         if let Some(bridge) = &self.bridge {
             bridge.sync(&mut self.app);
+            bridge.tick(&mut self.app, ui.ctx());
         }
     }
 }
