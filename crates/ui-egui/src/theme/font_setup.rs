@@ -18,6 +18,7 @@ pub struct CraftFont {
 mod craft_fonts {
     use super::CraftFont;
     include!(concat!(env!("OUT_DIR"), "/craft_fonts.rs"));
+    pub static CRAFT_FONTS: craft_font_pack::Fonts<CraftFont> = craft_font_pack::Fonts::new(EMBEDDED_CRAFT_FONTS, |f| CraftFont { family: f.family, style: f.style, scripts: f.scripts, bytes: f.bytes });
 }
 
 /// The light or dark value of a colour, by mode.
@@ -598,7 +599,7 @@ fn append_craft_faces(fonts: &mut FontDefinitions) {
     for chain in fonts.families.values_mut() {
         for key in &craft {
             if !chain.contains(key) {
-                chain.push(key.clone());
+                craft_font_pack::place(chain, key.clone(), |k| ["sys-cjk", "sys-thai", "sys-lao", "sys-hebrew", "sys-symbols"].iter().any(|p| k.starts_with(p)));
             }
         }
     }

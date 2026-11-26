@@ -40,21 +40,21 @@ use gridcraft_engine::Session;
 use serde_json::{Value, json};
 
 const USAGE: &str = "usage:
-  gridcraft-cli info <file> [--json]                      sheets, used ranges, tables, charts, names
-  gridcraft-cli convert <in> <out> [--sheet NAME]         xlsx/csv/tsv/json/html/pdf by extension
-  gridcraft-cli eval <formula> [--in FILE] [--sheet S] [--cell A1] [--json]
-  gridcraft-cli cat <file> [--range A1:D20] [--sheet S] [--formulas] [--csv]
-  gridcraft-cli check <file-or-dir>... [--json] [--tolerance 1e-9] [--max-report N]
+  freehold-grid-cli info <file> [--json]                      sheets, used ranges, tables, charts, names
+  freehold-grid-cli convert <in> <out> [--sheet NAME]         xlsx/csv/tsv/json/html/pdf by extension
+  freehold-grid-cli eval <formula> [--in FILE] [--sheet S] [--cell A1] [--json]
+  freehold-grid-cli cat <file> [--range A1:D20] [--sheet S] [--formulas] [--csv]
+  freehold-grid-cli check <file-or-dir>... [--json] [--tolerance 1e-9] [--max-report N]
                      cached-value calc oracle + XLSX round-trip fidelity (exit 1 on any difference)
-  gridcraft-cli run [--in FILE | --sample NAME] [--cmd 'id={json}']... [--script FILE.jsonl]
+  freehold-grid-cli run [--in FILE | --sample NAME] [--cmd 'id={json}']... [--script FILE.jsonl]
                      [--out FILE] [--print RANGE] [--quiet]
                      a script line is id={json} or {\"command\": \"id\", \"params\": {…}};
                      blank lines and lines starting with # or // are skipped
-  gridcraft-cli commands [--json] [--search X]
-  gridcraft-cli functions [--json] [--search X] [--category C]
-  gridcraft-cli mcp [--connect PORT] [--in FILE | --sample NAME]
-  gridcraft-cli send <port> <method> [json]
-  gridcraft-cli version";
+  freehold-grid-cli commands [--json] [--search X]
+  freehold-grid-cli functions [--json] [--search X] [--category C]
+  freehold-grid-cli mcp [--connect PORT] [--in FILE | --sample NAME]
+  freehold-grid-cli send <port> <method> [json]
+  freehold-grid-cli version";
 
 /// stdout went away. A reader that stopped early (a closed pipe) ends the program quietly; any
 /// other write error is reported.
@@ -62,7 +62,7 @@ fn stdout_failed(e: std::io::Error) -> ! {
     if e.kind() == std::io::ErrorKind::BrokenPipe {
         std::process::exit(0);
     }
-    eprintln!("gridcraft-cli: can't write to stdout: {e}");
+    eprintln!("freehold-grid-cli: can't write to stdout: {e}");
     std::process::exit(1);
 }
 
@@ -71,7 +71,7 @@ fn main() -> ExitCode {
     let rest = args.get(1..).unwrap_or_default();
     let r = match args.first().map(String::as_str) {
         Some("--version" | "-V" | "version") => {
-            outln!("gridcraft-cli {}", env!("CARGO_PKG_VERSION"));
+            outln!("freehold-grid-cli {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
         Some("--help" | "-h" | "help") => {
@@ -94,7 +94,7 @@ fn main() -> ExitCode {
     match r {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("gridcraft-cli: {e}");
+            eprintln!("freehold-grid-cli: {e}");
             ExitCode::FAILURE
         }
     }
@@ -538,7 +538,7 @@ fn mcp(args: &[String]) -> Result<(), String> {
             let addr = control_addr(c);
             Box::new(
                 Remote::connect(&addr)
-                    .map_err(|e| format!("cannot connect to the GridCraft app at {addr}: {e} (start it with `gridcraft --control PORT`)"))?,
+                    .map_err(|e| format!("cannot connect to the Freehold Grid app at {addr}: {e} (start it with `freehold-grid --control PORT`)"))?,
             )
         }
         None => {
@@ -554,7 +554,7 @@ fn mcp(args: &[String]) -> Result<(), String> {
             Box::new(Headless::with_session(session))
         }
     };
-    eprintln!("gridcraft-cli: MCP server on stdio ({})", backend.describe());
+    eprintln!("freehold-grid-cli: MCP server on stdio ({})", backend.describe());
     let stdin = std::io::stdin();
     let stdout = std::io::stdout();
     Server::new(backend).serve(stdin.lock(), stdout.lock()).map_err(|e| e.to_string())
@@ -574,7 +574,7 @@ fn send(args: &[String]) -> Result<(), String> {
     }
     let addr = control_addr(port);
     let mut r = Remote::connect(&addr)
-        .map_err(|e| format!("cannot connect to the GridCraft app at {addr}: {e} (start it with `gridcraft --control {port}`)"))?;
+        .map_err(|e| format!("cannot connect to the Freehold Grid app at {addr}: {e} (start it with `freehold-grid --control {port}`)"))?;
     let v = r.call(method, params)?;
     outln!("{}", pretty(&v));
     Ok(())
@@ -646,7 +646,7 @@ mod tests {
 
     #[test]
     fn convert_xlsx_to_pdf_keeps_links() {
-        let dir = std::env::temp_dir().join(format!("gridcraft-cli-pdf-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("freehold-grid-cli-pdf-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let input = dir.join("links.xlsx");
         let output = dir.join("links.pdf");

@@ -1,6 +1,6 @@
 [package]
 name = "gridcraft-web"
-description = "GridCraft in the browser (eframe web runner, WebGPU with WebGL2 fallback)"
+description = "Freehold Grid in the browser (eframe web runner, WebGPU with WebGL2 fallback)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -22,6 +22,7 @@ log = { workspace = true }
 serde_json = { workspace = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+craft-font-pack = { path = "../../../craft-libs/crates/font-pack" }
 eframe = { workspace = true, features = ["default_fonts", "wgpu", "accesskit"] }
 rfd = { workspace = true }
 wasm-bindgen = "0.2"
