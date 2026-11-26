@@ -55,7 +55,7 @@ image = { version = "0.25", default-features = false }
 # PNG read and write (Remade With Rust): cell and floating pictures, screenshots, the app icon.
 rusty_png = "0.3.2"
 # JPEG read (Remade With Rust). Its licence carries the IJG terms; see NOTICE.
-rusty_jpeg = "0.4.7"
+rusty_jpeg = "0.4.14"
 
 # equations: RaTeX (MIT) lays LaTeX out as positioned glyphs, rules and paths. Exact pins: it is
 # young (0.1.x), and the gate recorded in docs/decisions.md vetted this release.
