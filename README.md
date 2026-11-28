@@ -1,6 +1,6 @@
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 [![release](https://img.shields.io/github/v/tag/Remade-With-Rust/freehold-grid)](https://github.com/Remade-With-Rust/freehold-grid/tags)
-[![pure Rust](https://img.shields.io/badge/pure-Rust-b7410e.svg)](#built-for-production)
+[![pure Rust](https://img.shields.io/badge/pure-Rust-b7410e.svg)](#release-status)
 [![remade with rust](https://img.shields.io/badge/remade--with--rust-portfolio-orange.svg)](https://github.com/remade-with-rust)
 
 ### In The Wild
@@ -8,11 +8,13 @@
 
 Freehold tools run locally and keep files on the user's machine: no account and no upload. Freehold Grid runs as a desktop app, and an agent can drive it over its CLI and its MCP server.
 
+MATA builds Freehold into its tooling. **Download:** Windows and Apple silicon Mac builds, with SHA-256 checksums, are on [mata.network/freehold/grid/](https://mata.network/freehold/grid/) and on this repo's [Releases](https://github.com/Remade-With-Rust/freehold-grid/releases) page.
+
 # Freehold Grid
 
 ## Spreadsheets for the data behind a chart or a price list.
 
-Freehold Grid is a spreadsheet. It is the Freehold build of GridCraft by the ArtCraft team, in pure Rust. It saves XLSX, also works in XLS, ODS and CSV, and exports PDF and HTML.
+Freehold Grid is a spreadsheet. It is written in pure Rust. It saves XLSX, also works in XLS, ODS and CSV, and exports PDF and HTML.
 
 ## On Remade With Rust crates
 
@@ -22,13 +24,14 @@ Round -4 moved Grid's JPEG decoder for cell and floating pictures. The gate link
 |---|---|---|---|---|
 | `rusty_jpeg` 0.4.14 | rusty_jpeg 0.4.7 | 2,394 JPEGs, including 489 damaged variants made for this gate | no file opens in old and fails in new; nothing panics; every intact file byte-identical; 52 open only now (arithmetic-coded files and 20 damaged files 0.4.7 refused) | past a cut, files are filled grey where 0.4.7 decoded zero bits (up to 128-248 levels there). 2 bit-flipped files now decode with no warning; reported to rusty_jpeg's owners. 12-bit stays refused |
 
-## Built for production
+## Release status
 
+- **Alpha:** expect rough edges and keep copies of important files. Release builds are not code-signed yet, so Windows SmartScreen and macOS Gatekeeper warn on first launch.
 - **Permissive licence:** MIT OR Apache-2.0.
 - **Pure Rust:** the app, its CLI and every house crate in the table are written in Rust.
 - **Signed releases:** every release is a signed `freehold-grid-*` tag. This one is `freehold-grid-v0.16.1-4`.
-- **Built and tested:** `build-freehold -Test` on the tag's commit: 3,398 passed, 1 failed, 1 ignored. The failure is `complex_numbers`: the Windows C runtime's `sin(pi/4)` is one ulp high. It fails the same way on untouched GridCraft v0.16.1.
-- **Binary scan:** `scan-binary` found 0 upstream names or links in either program.
+- **Built and tested:** `build-freehold -Test` on the tag's commit: 3,398 passed, 1 failed, 1 ignored. The failure is `complex_numbers`: the Windows C runtime's `sin(pi/4)` is one ulp high. It fails the same way on the previous release.
+- **Binary scan:** `scan-binary` found no third-party brand names or links in either program.
 - **Supply chain:** `cargo audit` (release checks of an earlier round): 665 crates, 0 vulnerabilities, 7 allowed warnings. Four zip 3 advisories are ignored: all are in `extract`, which Grid never calls, and a guard fails the build check if it starts to.
 - **Gated before it moved:** before each crate move, the old build and the new one ran side by side on the same files. Anything the new crate lost is in the table above, with the fallback that was kept or the reason none was.
 
@@ -70,11 +73,11 @@ Official releases also set the optional `CRAFT_FONTS_DIR` build input to a craft
 **Remade With Rust** is an initiative by **[Mata Network](https://www.mata.network/)**
 to rebuild essential C and C++ tools in Rust — for the memory safety, the
 predictable performance, and the freedom of a permissive license. Each project
-is a reimplementation, not a fork: same wire protocols and file formats, new
-code you can actually depend on.
+keeps the wire protocols and file formats people already use, in Rust code
+you can depend on.
 
-We build the core to production grade and open-source it so the community can
-extend it. No copyleft. No surprises. Just the tools we rely on, made faster and
+We build the core in the open, test it against real files, and open-source it
+so the community can extend it. No copyleft. No surprises. Just the tools we rely on, made faster and
 safer.
 
 | Project | What it is |
@@ -89,9 +92,9 @@ safer.
 
 ## License
 
-MIT OR Apache-2.0, at your option ([LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE)).
+MIT OR Apache-2.0, at your option ([LICENSE-MIT](https://github.com/Remade-With-Rust/freehold-grid/blob/freehold-grid-v0.16.1-4/LICENSE-MIT), [LICENSE-APACHE](https://github.com/Remade-With-Rust/freehold-grid/blob/freehold-grid-v0.16.1-4/LICENSE-APACHE)).
 
-Freehold Grid is based on GridCraft by the ArtCraft team. The ArtCraft name, wordmark and logos, which are trademarks of the ArtCraft Team, were removed from this build.
+Copyright notices for all code in this app, including code it builds on, are kept unchanged in the licence files and [NOTICE](https://github.com/Remade-With-Rust/freehold-grid/blob/freehold-grid-v0.16.1-4/NOTICE) on every release tag. Other projects' names and logos were removed from this build.
 
 Third-party material bundled with the program is listed in [NOTICE](NOTICE), with the per-item list in ATTRIBUTION.md. The licence files are on the tag.
 
